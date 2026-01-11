@@ -1,0 +1,76 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  db:
+    image: postgres:13-alpine
+    environment:
+      POSTGRES_USER: ecom_user
+      POSTGRES_PASSWORD: ecom_password
+      POSTGRES_DB: ecom_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data/
+    ports:
+      - "5432:5432"
+    networks:
+      - ecom-network
+
+  # PgAdmin (Database Management)
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
+    depends_on:
+      - db
+    networks:
+      - ecom-network
+
+  # Scrapy Service
+  scraper:
+    build:
+      context: .
+      dockerfile: ./docker/scraper/Dockerfile
+    volumes:
+      - .:/app
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=ecom_db
+      - DB_USER=ecom_user
+      - DB_PASSWORD=ecom_password
+    depends_on:
+      - db
+    networks:
+      - ecom-network
+
+  # Apache Superset
+  superset:
+    build:
+      context: .
+      dockerfile: ./docker/superset/Dockerfile
+    ports:
+      - "8088:8088"
+    environment:
+      - SUPERSET_SECRET_KEY=your-secret-key
+      - SUPERSET_ADMIN_USERNAME=admin
+      - SUPERSET_ADMIN_PASSWORD=admin
+      - SUPERSET_ADMIN_EMAIL=admin@example.com
+      - SUPERSET_DB_HOST=db
+      - SUPERSET_DB_PORT=5432
+      - SUPERSET_DB_NAME=ecom_db
+      - SUPERSET_DB_USER=ecom_user
+      - SUPERSET_DB_PASSWORD=ecom_password
+    depends_on:
+      - db
+    networks:
+      - ecom-network
+
+networks:
+  ecom-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
